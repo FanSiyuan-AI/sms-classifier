@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中文垃圾短信分类器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 2em;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .header p {
+            color: #a0a0c0;
+            font-size: 1em;
+        }
+        .model-badge {
+            display: inline-block;
+            background: rgba(0, 200, 150, 0.15);
+            color: #00c896;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            margin-top: 8px;
+            border: 1px solid rgba(0, 200, 150, 0.3);
+        }
+        .input-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .input-section label {
+            display: block;
+            font-size: 0.95em;
+            margin-bottom: 10px;
+            color: #b0b0d0;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #00c896;
+        }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+        .btn-predict {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #00c896, #00a67e);
+            color: #fff;
+        }
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 200, 150, 0.4);
+        }
+        .btn-example {
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: transparent;
+            color: #a0a0c0;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-example:hover {
+            border-color: #00c896;
+            color: #00c896;
+        }
+        .result-section {
+            display: none;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .result-label {
+            font-size: 1.6em;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .result-label.spam { color: #ff6b6b; }
+        .result-label.ham { color: #00c896; }
+        .confidence {
+            text-align: center;
+            font-size: 0.95em;
+            color: #a0a0c0;
+            margin-bottom: 20px;
+        }
+        .probability-bars {
+            margin-top: 16px;
+        }
+        .prob-item {
+            margin-bottom: 12px;
+        }
+        .prob-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 0.9em;
+        }
+        .prob-bar-bg {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .prob-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.6s ease;
+        }
+        .prob-bar.ham { background: linear-gradient(90deg, #00c896, #00e6aa); }
+        .prob-bar.spam { background: linear-gradient(90deg, #ff6b6b, #ff8e8e); }
+        .features-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .features-section h3 {
+            margin-bottom: 14px;
+            color: #fff;
+        }
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        .feature-item {
+            padding: 10px 14px;
+            background: rgba(0, 200, 150, 0.08);
+            border-radius: 8px;
+            font-size: 0.85em;
+            color: #b0b0d0;
+            border: 1px solid rgba(0, 200, 150, 0.15);
+        }
+        .feature-item strong {
+            color: #00c896;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #a0a0c0;
+            display: none;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #00c896;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .examples-row {
+            margin-top: 10px;
+        }
+        .examples-row span {
+            font-size: 0.85em;
+            color: #808098;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ 中文垃圾短信分类器</h1>
+            <p>基于 NLP 的短信智能识别系统</p>
+            {% if model_info %}
+            <div class="model-badge">
+                {{ model_info.model_name }} · 准确率 {{ (model_info.accuracy * 100)|round(2) }}%
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="input-section">
+            <label>📝 输入短信内容：</label>
+            <textarea id="smsInput" placeholder="请输入要识别的短信内容..."></textarea>
+            <div class="btn-row">
+                <button class="btn-predict" onclick="predict()">🔍 识别</button>
+                <button class="btn-predict" style="background: linear-gradient(135deg, #667eea, #764ba2);" onclick="clearAll()">🗑️ 清空</button>
+            </div>
+            <div class="examples-row">
+                <span>试试：</span>
+                <button class="btn-example" onclick="fillExample('spam1')">中奖短信</button>
+                <button class="btn-example" onclick="fillExample('spam2')">贷款广告</button>
+                <button class="btn-example" onclick="fillExample('ham1')">朋友消息</button>
+                <button class="btn-example" onclick="fillExample('ham2')">快递通知</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <span class="spinner"></span> 正在分析...
+        </div>
+
+        <div class="result-section" id="result">
+            <div class="result-label" id="resultLabel"></div>
+            <div class="confidence" id="confidence"></div>
+            <div class="probability-bars" id="probBars"></div>
+        </div>
+
+        <div class="features-section">
+            <h3>⚙️ 技术特点</h3>
+            <div class="feature-list">
+                <div class="feature-item"><strong>分词引擎</strong><br>jieba 中文分词</div>
+                <div class="feature-item"><strong>特征提取</strong><br>TF-IDF + Bigram</div>
+                <div class="feature-item"><strong>分类模型</strong><br>多模型对比选优</div>
+                <div class="feature-item"><strong>交叉验证</strong><br>5折 StratifiedKFold</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const examples = {
+            spam1: "恭喜您中奖了！请点击链接领取大奖，机会难得",
+            spam2: "贷款无抵押，秒批10万，利率低至0.3%，赶快申请",
+            ham1: "今天下班后一起去吃饭吧",
+            ham2: "你的快递已经到了，请尽快取件"
+        };
+
+        function fillExample(key) {
+            document.getElementById('smsInput').value = examples[key];
+            predict();
+        }
+
+        async function predict() {
+            const text = document.getElementById('smsInput').value.trim();
+            if (!text) {
+                alert('请先输入短信内容');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                showResult(data);
+            } catch (err) {
+                alert('请求失败: ' + err.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function showResult(data) {
+            const resultDiv = document.getElementById('result');
+            const labelEl = document.getElementById('resultLabel');
+            const confEl = document.getElementById('confidence');
+            const barsEl = document.getElementById('probBars');
+
+            const isSpam = data.label === 1;
+            labelEl.textContent = isSpam ? '⚠️ 垃圾短信' : '✅ 正常短信';
+            labelEl.className = 'result-label ' + (isSpam ? 'spam' : 'ham');
+
+            confEl.textContent = `置信度: ${(data.confidence * 100).toFixed(1)}%`;
+
+            let barsHtml = '';
+            for (const [name, prob] of Object.entries(data.probabilities)) {
+                const pct = (prob * 100).toFixed(1);
+                const barClass = name === '垃圾短信' ? 'spam' : 'ham';
+                barsHtml += `
+                    <div class="prob-item">
+                        <div class="prob-label">
+                            <span>${name}</span>
+                            <span>${pct}%</span>
+                        </div>
+                        <div class="prob-bar-bg">
+                            <div class="prob-bar ${barClass}" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }
+            barsEl.innerHTML = barsHtml;
+
+            resultDiv.style.display = 'block';
+        }
+
+        function clearAll() {
+            document.getElementById('smsInput').value = '';
+            document.getElementById('result').style.display = 'none';
+        }
+
+        // 回车触发识别
+        document.getElementById('smsInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                predict();
+            }
+        });
+    </script>
+</body>
+</html>

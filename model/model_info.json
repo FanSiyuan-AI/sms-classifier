@@ -1,0 +1,10 @@
+{
+  "model_name": "逻辑回归",
+  "accuracy": 0.9146,
+  "num_samples": 199,
+  "num_features": 1071,
+  "labels": [
+    "正常短信",
+    "垃圾短信"
+  ]
+}
